@@ -46,13 +46,25 @@ class YoutubeExtension extends Extension {
   get allowedElements() {
     return [
       { tag: "iframe", attributes: [ "src", "title", "frameborder", "allowfullscreen", "loading", "allow", "style", "width", "height" ] },
-      { tag: "figure", attributes: [ "class", "style" ] }
+      { tag: "figure", attributes: [ "class", "style" ] },
+      { tag: "figcaption", attributes: [ "class" ] },
+      { tag: "img", attributes: [ "src", "alt", "width", "height" ] },
+      // Lexxy's editor sanitizer (ALLOWED_HTML_ATTRIBUTES) doesn't list the
+      // Action Text attachment attributes, so DOMPurify strips `sgid` from
+      // <action-text-attachment> on load/serialize — orphaning the blob and
+      // dropping inline images on save. Whitelist the full attachment attr set.
+      { tag: "action-text-attachment", attributes: [ "sgid", "content-type", "content", "url", "href", "filename", "filesize", "width", "height", "previewable", "presentation", "caption" ] }
     ]
   }
 
   initializeToolbar(toolbar) {
     const details = document.createElement("details")
     details.className = "lexxy-editor__toolbar-dropdown"
+    // Lexxy's toolbar calls dropdown.close() on every .lexxy-editor__toolbar-dropdown
+    // during its update cycle. A bare <details> has no close() method, so it threw
+    // ("dropdown.close is not a function"), aborting the editor update that serializes
+    // content — which silently dropped freshly-uploaded image attachments on save.
+    details.close = () => details.removeAttribute("open")
 
     const summary = document.createElement("summary")
     summary.className = "lexxy-editor__toolbar-button"
